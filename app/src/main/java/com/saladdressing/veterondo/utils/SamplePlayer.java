@@ -18,7 +18,15 @@ public class SamplePlayer {
     public void playSound(int rawSound) {
 
         mediaPlayer = MediaPlayer.create(context, rawSound);
-        mediaPlayer.start();
+        if (mediaPlayer != null) {
+            mediaPlayer.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override
+                public void onCompletion(MediaPlayer mp) {
+                    mp.release();
+                }
+            });
+            mediaPlayer.start();
+        }
 
 
     }

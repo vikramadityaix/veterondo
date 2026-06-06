@@ -51,12 +51,12 @@ import retrofit.client.Response;
 public class Daydream extends DreamService {
 
 
-    private static final Handler handler = new Handler();
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     int classTempFahr = 0;
     int classTempCelsius = 0;
-    static GridView grid;
-    static ArrayList<Dot> dots = new ArrayList<>();
+    GridView grid;
+    ArrayList<Dot> dots = new ArrayList<>();
     private final ScheduledExecutorService scheduler =
             Executors.newSingleThreadScheduledExecutor();
     int iconToSendToShowcaseActivity = R.drawable.cloud_refresh;
@@ -108,7 +108,6 @@ public class Daydream extends DreamService {
         temp = (TextView) findViewById(R.id.temp);
 
         grid.setVisibility(View.VISIBLE);
-        Handler handlerz = new Handler();
 
         temp.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -216,13 +215,11 @@ public class Daydream extends DreamService {
 
 
 
-        final Handler handle = new Handler(Looper.getMainLooper());
-
         // changes color of dots in adapter within a certain palette
         timingTask = scheduler.scheduleAtFixedRate(new Runnable() {
             @Override
             public void run() {
-                handle.post(new Runnable() {
+                handler.post(new Runnable() {
                     @Override
                     public void run() {
 
@@ -233,7 +230,9 @@ public class Daydream extends DreamService {
 
 
                         adapter.notifyDataSetChanged();
-                        weatherDescription.setText(condition);
+                        if (condition != null) {
+                            weatherDescription.setText(condition);
+                        }
 
 
                     }
@@ -247,6 +246,10 @@ public class Daydream extends DreamService {
     @Override
     public void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        if (timingTask != null) {
+            timingTask.cancel(true);
+        }
+        scheduler.shutdown();
     }
 
     @Override
@@ -260,7 +263,9 @@ public class Daydream extends DreamService {
         handler.removeCallbacks(myRunnable);
 
         // remove handler callbacks in GridDotAdapter
-        adapter.removeHandlerCallbacks();
+        if (adapter != null) {
+            adapter.removeHandlerCallbacks();
+        }
         super.onDreamingStopped();
     }
 
@@ -329,7 +334,7 @@ public class Daydream extends DreamService {
             double lat = loc.get(0);
             double lon = loc.get(1);
 
-            RestAdapter restAdapter = new RestAdapter.Builder().setEndpoint("http://api.openweathermap.org/").setLogLevel(RestAdapter.LogLevel.FULL).build();
+            RestAdapter restAdapter = new RestAdapter.Builder().setEndpoint("https://api.openweathermap.org/").setLogLevel(RestAdapter.LogLevel.FULL).build();
             GetCurrentWeatherInterface weatherInterface = restAdapter.create(GetCurrentWeatherInterface.class);
 
 
@@ -349,6 +354,7 @@ public class Daydream extends DreamService {
                     int id = openCurrentWeather.getWeather().get(0).getId();
                     boolean isNight = Constants.isNight(sunriseEpoch, sunsetEpoch);
 
+                    windSpeed = openCurrentWeather.getWind().getSpeed();
 
                     evaluateWeatherObject(isNight, id, Constants.kelvinToCelsius(openCurrentWeather.getMain().getTemp()), windSpeed);
 
@@ -377,7 +383,8 @@ public class Daydream extends DreamService {
 
                 @Override
                 public void failure(RetrofitError error) {
-
+                    wraps.animate().setDuration(500).scaleX(0.0f).scaleY(0.0f).start();
+                    setPaletteFromWeather(WeatherKind.FUNKY);
                 }
             });
 
@@ -793,7 +800,9 @@ public class Daydream extends DreamService {
 
         }
 
-        adapter.notifyDataSetChanged();
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
 
     }
 

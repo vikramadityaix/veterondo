@@ -12,7 +12,7 @@ import android.location.Location;
 import android.location.LocationManager;
 import android.os.Build;
 import android.os.Handler;
-import android.support.v7.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatActivity;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
@@ -63,8 +63,8 @@ public class MainActivity extends AppCompatActivity {
 
     private static final Handler handler = new Handler();
     private static final int MY_PERMISSION_REQ_CODE = 123;
-    static GridView grid;
-    static ArrayList<Dot> dots = new ArrayList<>();
+    GridView grid;
+    ArrayList<Dot> dots = new ArrayList<>();
     private final ScheduledExecutorService scheduler =
             Executors.newSingleThreadScheduledExecutor();
     int classTempFahr = 0;
@@ -106,7 +106,7 @@ public class MainActivity extends AppCompatActivity {
 
             startActivity(intent);
             overridePendingTransition(0, 0);
-
+            return;
         }
 
         setContentView(R.layout.activity_main);
@@ -209,7 +209,7 @@ public class MainActivity extends AppCompatActivity {
 
 
         adapter = new GridDotAdapter(this, dots);
-        // grid.setAdapter(adapter);
+        grid.setAdapter(adapter);
 
         // change colored dots to the funky palette when a dot is clicked and play
         // random chord
@@ -259,33 +259,6 @@ public class MainActivity extends AppCompatActivity {
         grid.setOnItemClickListener(dotListener);
 
         retrieveWeather();
-
-
-        // changes color of dots in adapter within a certain palette
-        timingTask = scheduler.scheduleAtFixedRate(new Runnable() {
-            @Override
-            public void run() {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-
-                        Log.i("TIMING TASK ", "running...");
-                        for (Dot dot : dots) {
-                            dot.setColor(generateRandomColorFromPalette(weatherPalette));
-                        }
-
-
-                        adapter.notifyDataSetChanged();
-                        weatherDescription.setText(condition);
-
-
-                    }
-                });
-
-            }
-        }, 0, 30000, TimeUnit.MILLISECONDS);
-
-
     }
 
     private void initializeDots() {
@@ -314,32 +287,50 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onResume() {
-        grid.setAdapter(adapter);
         super.onResume();
+        grid.setAdapter(adapter);
+
+        if (timingTask == null || timingTask.isCancelled()) {
+            timingTask = scheduler.scheduleWithFixedDelay(new Runnable() {
+                @Override
+                public void run() {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            Log.i("TIMING TASK ", "running...");
+                            for (Dot dot : dots) {
+                                dot.setColor(generateRandomColorFromPalette(weatherPalette));
+                            }
+                            adapter.notifyDataSetChanged();
+                            if (condition != null) {
+                                weatherDescription.setText(condition);
+                            }
+                        }
+                    });
+                }
+            }, 0, 30000, TimeUnit.MILLISECONDS);
+        }
     }
 
     @Override
     protected void onPause() {
-
-        handler.removeCallbacks(myRunnable);
-
-        // remove handler callbacks in GridDotAdapter
-        adapter.removeHandlerCallbacks();
-        //   timingTask.cancel(true);
-
-        overridePendingTransition(0, 0);
-
         super.onPause();
+        handler.removeCallbacks(myRunnable);
+        adapter.removeHandlerCallbacks();
+        if (timingTask != null) {
+            timingTask.cancel(true);
+        }
+        overridePendingTransition(0, 0);
     }
 
     @Override
     protected void onDestroy() {
-        handler.removeCallbacks(myRunnable);
-
-        // remove handler callbacks in GridDotAdapter
-        adapter.removeHandlerCallbacks();
         super.onDestroy();
-
+        handler.removeCallbacks(myRunnable);
+        if (adapter != null) {
+            adapter.removeHandlerCallbacks();
+        }
+        scheduler.shutdown();
     }
 
 
@@ -392,7 +383,7 @@ public class MainActivity extends AppCompatActivity {
             double lat = loc.get(0);
             double lon = loc.get(1);
 
-            RestAdapter restAdapter = new RestAdapter.Builder().setEndpoint("http://api.openweathermap.org/").setLogLevel(RestAdapter.LogLevel.FULL).build();
+            RestAdapter restAdapter = new RestAdapter.Builder().setEndpoint("https://api.openweathermap.org/").setLogLevel(RestAdapter.LogLevel.FULL).build();
             GetCurrentWeatherInterface weatherInterface = restAdapter.create(GetCurrentWeatherInterface.class);
 
 
@@ -412,6 +403,7 @@ public class MainActivity extends AppCompatActivity {
                     int id = openCurrentWeather.getWeather().get(0).getId();
                     boolean isNight = Constants.isNight(sunriseEpoch, sunsetEpoch);
 
+                    windSpeed = openCurrentWeather.getWind().getSpeed();
 
                     evaluateWeatherObject(isNight, id, Constants.kelvinToCelsius(openCurrentWeather.getMain().getTemp()), windSpeed);
 
@@ -441,7 +433,8 @@ public class MainActivity extends AppCompatActivity {
 
                 @Override
                 public void failure(RetrofitError error) {
-
+                    wraps.animate().setDuration(500).scaleX(0.0f).scaleY(0.0f).start();
+                    setPaletteFromWeather(WeatherKind.FUNKY);
                 }
             });
 

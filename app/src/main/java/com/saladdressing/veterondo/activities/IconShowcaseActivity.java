@@ -4,7 +4,7 @@ package com.saladdressing.veterondo.activities;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.*;
-import android.support.v7.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatActivity;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.AccelerateDecelerateInterpolator;
@@ -24,6 +24,8 @@ public class IconShowcaseActivity extends AppCompatActivity {
     ImageView iconShow;
     Typeface robotoSlab;
     Typeface ailerons;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable launchMainActivityRunnable;
 
 
     @Override
@@ -31,8 +33,11 @@ public class IconShowcaseActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         sps = new SPS(this);
-        int sentIcon = sps.getPrefs().getInt(Constants.ICON_TO_SHOW, R.drawable.cloud_refresh);
-        String sentDescription = sps.getPrefs().getString(Constants.DESC_TO_SHOW, "nothing to see here");
+        int sentIcon = getIntent().getIntExtra(Constants.ICON_TO_SHOW, sps.getPrefs().getInt(Constants.ICON_TO_SHOW, R.drawable.cloud_refresh));
+        String sentDescription = getIntent().getStringExtra(Constants.DESC_TO_SHOW);
+        if (sentDescription == null) {
+            sentDescription = sps.getPrefs().getString(Constants.DESC_TO_SHOW, "nothing to see here");
+        }
 
         setContentView(R.layout.activity_icon_showcase);
 
@@ -50,14 +55,12 @@ public class IconShowcaseActivity extends AppCompatActivity {
 
         iconShow.animate().setStartDelay(1000).setDuration(1000).setInterpolator(new AccelerateDecelerateInterpolator()).alpha(1.0f).start();
         description.animate().setStartDelay(1500).setDuration(500).setInterpolator(new AccelerateDecelerateInterpolator()).alpha(1.0f).start();
-        showcaseLayout.animate().setStartDelay(16000).setDuration(500).alpha(0.0f).setInterpolator(new AccelerateDecelerateInterpolator()).start();
-
-        Handler handler = new Handler();
+        showcaseLayout.animate().setStartDelay(8000).setDuration(1000).alpha(0.0f).setInterpolator(new AccelerateDecelerateInterpolator()).start();
 
         makeFullscreen();
         keepScreenOn();
 
-        Runnable launchMainActivityRunnable = new Runnable() {
+        launchMainActivityRunnable = new Runnable() {
             @Override
             public void run() {
 
@@ -72,7 +75,7 @@ public class IconShowcaseActivity extends AppCompatActivity {
             }
         };
 
-        handler.postDelayed(launchMainActivityRunnable, 20 * 1000);
+        handler.postDelayed(launchMainActivityRunnable, 10 * 1000);
 
 
     }
@@ -92,9 +95,14 @@ public class IconShowcaseActivity extends AppCompatActivity {
     }
 
     @Override
-    public void onBackPressed() {
-        android.os.Process.killProcess(android.os.Process.myPid());
+    protected void onDestroy() {
+        super.onDestroy();
+        handler.removeCallbacks(launchMainActivityRunnable);
+    }
 
+    @Override
+    public void onBackPressed() {
+        finish();
     }
 
 
